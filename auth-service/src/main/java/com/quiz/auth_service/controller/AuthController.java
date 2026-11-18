@@ -1,5 +1,7 @@
 package com.quiz.auth_service.controller;
 
+import com.quiz.auth_service.dto.LoginRequest;
+import com.quiz.auth_service.dto.LoginResponse;
 import com.quiz.auth_service.dto.RegisterRequest;
 import com.quiz.auth_service.service.AuthService;
 import jakarta.validation.Valid;
@@ -32,5 +34,11 @@ public class AuthController {
         // 201 Created + a small JSON message
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(Map.of("message", "User registered successfully"));
+    }
+    // Handles POST /auth/login. Returns 200 + the token if credentials are right,
+    // or 401 (thrown by the service) if they are wrong.
+    @PostMapping("/login")
+    public ResponseEntity<LoginResponse> login(@Valid @RequestBody LoginRequest request) {
+        return ResponseEntity.ok(authService.login(request));
     }
 }

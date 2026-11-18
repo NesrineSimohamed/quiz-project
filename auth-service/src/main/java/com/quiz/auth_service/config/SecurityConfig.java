@@ -19,6 +19,7 @@ public class SecurityConfig {
     }
 
     // Defines WHO can access WHAT.
+    //Define which HTTP requests are public and which require authentication.
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
         http
