@@ -1,0 +1,13 @@
+
+# Secrets
+.env
+*.env
+
+# IDE
+.vscode/
+.idea/
+
+# Build outputs
+target/
+node_modules/
+dist/
