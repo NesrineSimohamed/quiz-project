@@ -39,6 +39,7 @@ public class AuthController {
     // or 401 (thrown by the service) if they are wrong.
     @PostMapping("/login")
     public ResponseEntity<LoginResponse> login(@Valid @RequestBody LoginRequest request) {
+        //@RequestBody: Converts incoming JSON into a LoginRequest object. 
         return ResponseEntity.ok(authService.login(request));
     }
 }
