@@ -16,10 +16,10 @@ public class Quiz {
     private Long id;
 
     @Column(nullable = false)
-    private Long userId;       // owner (plain number: the users table is in another database)
+    private Long userId;       // the teacher who owns it
 
     @Column(nullable = false)
-    private Long documentId;   // which document it was generated from
+    private Long documentId;   // the document it was generated from
 
     @Column(nullable = false)
     private String title;
@@ -27,10 +27,19 @@ public class Quiz {
     @Column(nullable = false)
     private LocalDateTime createdAt;
 
-    // One quiz has many questions.
-    // mappedBy = the "quiz" field in Question owns the link.
-    // cascade ALL = saving/deleting a quiz also saves/deletes its questions.
-    // @OrderBy keeps questions in creation order.
+    // Stored as text ("DRAFT"), not as a number, so reordering the enum is safe.
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private QuizStatus status;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private Difficulty difficulty;
+
+    // Filled only if the generation failed.
+    @Column(length = 500)
+    private String errorMessage;
+
     @OneToMany(mappedBy = "quiz", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("id ASC")
     private List<Question> questions = new ArrayList<>();

@@ -13,10 +13,10 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-// @Slf4j gives us a "log" object to print messages in the terminal.
 @Slf4j
 @Component
 public class GeminiClient {
@@ -42,6 +42,10 @@ public class GeminiClient {
     }
 
     private static final String BASE_URL = "https://generativelanguage.googleapis.com/v1beta";
+
+    // How many times we try each model, and how long we wait for each answer.
+    private static final int ATTEMPTS_PER_MODEL = 2;
+    private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(60);
 
     // The JSON structure we force Gemini to follow.
     private static final String SCHEMA = """
@@ -74,23 +78,29 @@ public class GeminiClient {
     private final String apiKey;
     private final String model;
     private final String fallbackModel;
+    private final String thinkingLevel;   // "low", "medium" or "high"; empty = Google's default
 
     public GeminiClient(ObjectMapper objectMapper,
                         @Value("${gemini.api-key}") String apiKey,
                         @Value("${gemini.model}") String model,
-                        @Value("${gemini.fallback-model:}") String fallbackModel) {
+                        @Value("${gemini.fallback-model:}") String fallbackModel,
+                        @Value("${gemini.thinking-level:low}") String thinkingLevel) {
         this.objectMapper = objectMapper;
         this.apiKey = apiKey;
         this.model = model;
         this.fallbackModel = fallbackModel;
+        this.thinkingLevel = thinkingLevel;
     }
 
-    public GeneratedQuiz generateQuiz(String documentText, int numberOfQuestions) {
+    // difficulty = "EASY", "MEDIUM" or "HARD"
+    public GeneratedQuiz generateQuiz(String documentText, int numberOfQuestions, String difficulty) {
         if (apiKey == null || apiKey.isBlank()) {
             throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR,
                     "GEMINI_API_KEY is not set");
         }
 
+        // %d = number of questions, 1st %s = difficulty, 2nd %s = document text
+        // (replaced in this order by .formatted(...) below).
         String prompt = """
             You are a teacher. Create a multiple-choice quiz of exactly %d questions
             based ONLY on the document below.
@@ -99,11 +109,13 @@ public class GeminiClient {
             - Each question has exactly 4 options and only one correct answer.
             - correctIndex is the position (0 to 3) of the correct option.
             - explanation: one short sentence saying why the answer is correct.
+            - Difficulty: %s. EASY = direct recall of facts, MEDIUM = understanding of
+              concepts, HARD = analysis, with plausible wrong options.
             - Do not invent facts that are not in the document.
 
             DOCUMENT:
             %s
-            """.formatted(numberOfQuestions, documentText);
+            """.formatted(numberOfQuestions, difficulty, documentText);
 
         // Models to try, in order: the main one, then the fallback (if configured).
         List<String> models = new ArrayList<>();
@@ -116,10 +128,12 @@ public class GeminiClient {
         int lastStatus = 0;
 
         for (String m : models) {
-            for (int attempt = 1; attempt <= 3; attempt++) {
+            for (int attempt = 1; attempt <= ATTEMPTS_PER_MODEL; attempt++) {
+                long start = System.currentTimeMillis();
                 try {
                     GeneratedQuiz quiz = callGemini(m, prompt);
                     validate(quiz);
+                    log.info("Model {} answered in {} ms", m, System.currentTimeMillis() - start);
                     return quiz;
                 } catch (GeminiHttpException e) {
                     lastStatus = e.status;
@@ -134,9 +148,10 @@ public class GeminiClient {
                         break;
                     }
                 } catch (Exception e) {
-                    // Bad JSON from the AI, network problem...: retry
+                    // Timeout, bad JSON from the AI, network problem...: retry
                     lastError = e.getClass().getSimpleName() + ": " + e.getMessage();
-                    log.warn("Attempt {} with model {} failed: {}", attempt, m, lastError);
+                    log.warn("Attempt {} with model {} failed after {} ms: {}",
+                            attempt, m, System.currentTimeMillis() - start, lastError);
                 }
             }
         }
@@ -150,18 +165,26 @@ public class GeminiClient {
     }
 
     private GeneratedQuiz callGemini(String modelName, String prompt) throws Exception {
-        // Request body, built with simple Maps (converted to JSON text below).
+        // generationConfig as a modifiable map, so we can add the thinking level.
+        Map<String, Object> generationConfig = new HashMap<>();
+        generationConfig.put("responseMimeType", "application/json");   // JSON only
+        generationConfig.put("responseSchema", objectMapper.readValue(SCHEMA, Map.class));
+
+        // Less "thinking" = faster answers. Only for the MAIN model: other models
+        // may not accept this setting, and a rejected setting would be an error.
+        if (modelName.equals(model) && thinkingLevel != null && !thinkingLevel.isBlank()) {
+            generationConfig.put("thinkingConfig", Map.of("thinkingLevel", thinkingLevel));
+        }
+
         Map<String, Object> body = Map.of(
                 "contents", List.of(Map.of("parts", List.of(Map.of("text", prompt)))),
-                "generationConfig", Map.of(
-                        "responseMimeType", "application/json",   // answer in JSON only
-                        "responseSchema", objectMapper.readValue(SCHEMA, Map.class)));
+                "generationConfig", generationConfig);
 
         HttpRequest request = HttpRequest.newBuilder()
                 .uri(URI.create(BASE_URL + "/models/" + modelName + ":generateContent"))
-                .timeout(Duration.ofSeconds(90))                  // AI can be slow
+                .timeout(REQUEST_TIMEOUT)
                 .header("Content-Type", "application/json")
-                .header("x-goog-api-key", apiKey)                 // authentication
+                .header("x-goog-api-key", apiKey)
                 .POST(HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(body)))
                 .build();
 
@@ -170,7 +193,6 @@ public class GeminiClient {
                 httpClient.send(request, HttpResponse.BodyHandlers.ofString());
 
         if (response.statusCode() != 200) {
-            // Print Google's own explanation in the terminal.
             log.warn("Gemini error body: {}", response.body());
             throw new GeminiHttpException(response.statusCode());
         }
