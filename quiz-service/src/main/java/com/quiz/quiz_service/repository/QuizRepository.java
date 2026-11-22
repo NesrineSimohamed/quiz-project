@@ -19,4 +19,8 @@ public interface QuizRepository extends JpaRepository<Quiz, Long> {
     // Used to list the PUBLISHED quizzes for students.
     // Spring reads the name: "Status" must match the field "status" in Quiz.java.
     List<Quiz> findByStatusOrderByCreatedAtDesc(QuizStatus status);
+
+
+        // All quizzes in a given status (no ordering).
+    List<Quiz> findByStatus(QuizStatus status);
 }

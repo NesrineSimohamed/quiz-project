@@ -8,7 +8,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
-
+import org.springframework.web.server.ResponseStatusException;
 import java.util.List;
 
 @RestController
@@ -27,7 +27,14 @@ public class DocumentController {
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<DocumentResponse> upload(
             @RequestParam("file") MultipartFile file,
-            @RequestHeader("X-User-Id") Long userId) {
+            @RequestHeader("X-User-Id") Long userId,
+            // Added by the gateway from the signed token: the client can't fake it.
+            @RequestHeader("X-User-Role") String role) {
+
+        // Only teachers deposit courses (assignment: "l'enseignant dépose un cours").
+        if (!"TEACHER".equals(role)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only teachers can upload courses");
+        }
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(documentService.upload(file, userId));
     }
