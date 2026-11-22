@@ -1,0 +1,42 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: api-gateway
+  cloud:
+    gateway:
+      server:
+        webflux:
+          # AI quiz generation can take a while: allow up to 2 minutes.
+          httpclient:
+            connect-timeout: 5000
+            response-timeout: 120s
+
+          # CORS: lets the Angular app (port 4200) call the gateway (port 8080).
+          # Browsers block this by default. It is configured ONLY here.
+          globalcors:
+            cors-configurations:
+              '[/**]':
+                allowedOrigins: "http://localhost:4200"
+                allowedMethods: "*"
+                allowedHeaders: "*"
+
+          # A route = "if the URL starts with X, send it to service Y".
+          routes:
+            - id: auth-service
+              uri: http://localhost:8081
+              predicates:
+                - Path=/auth/**
+            - id: document-service
+              uri: http://localhost:8082
+              predicates:
+                - Path=/documents/**
+            - id: quiz-service
+              uri: http://localhost:8083
+              predicates:
+                - Path=/quizzes/**
+
+# MUST be the same secret as auth-service, otherwise signatures won't match.
+jwt:
+  secret: ${JWT_SECRET:change-this-dev-secret-to-something-long-123456}
