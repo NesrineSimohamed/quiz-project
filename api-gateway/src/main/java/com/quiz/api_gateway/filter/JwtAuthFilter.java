@@ -1,8 +1,10 @@
 package com.quiz.api_gateway.filter;
 
-import io.jsonwebtoken.Claims;
-import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.security.Keys;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+
+import javax.crypto.SecretKey;
+
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.GlobalFilter;
@@ -11,11 +13,11 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ServerWebExchange;
-import reactor.core.publisher.Mono;
 
-import javax.crypto.SecretKey;
-import java.nio.charset.StandardCharsets;
-import java.util.List;
+import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.security.Keys;
+import reactor.core.publisher.Mono;
 
 // A GlobalFilter runs on EVERY request that goes through the gateway.
 // (The gateway is "reactive": methods return Mono, which means
@@ -40,7 +42,7 @@ public class JwtAuthFilter implements GlobalFilter, Ordered {
         // SECURITY: whatever X-User-Id the client sent is thrown away.
         // Otherwise someone could pretend to be another user.
         exchange = exchange.mutate()
-                .request(r -> r.headers(h -> h.remove("X-User-Id")))
+                .request(r -> r.headers(h -> { h.remove("X-User-Id"); h.remove("X-User-Role"); }))
                 .build();
 
         // Public URLs and browser "preflight" (OPTIONS) requests pass freely.
@@ -66,6 +68,14 @@ public class JwtAuthFilter implements GlobalFilter, Ordered {
 
             // The id we stored in the token at login.
             long userId = ((Number) claims.get("userId")).longValue();
+            String role = String.valueOf(claims.get("role"));   // STUDENT or TEACHER, from the signed token
+            
+            exchange = exchange.mutate()
+            .request(r -> r.headers(h -> {
+            h.set("X-User-Id", String.valueOf(userId));
+            h.set("X-User-Role", role);               // other services trust this header
+        }))
+        .build();
 
             // Add the TRUSTED header that the other services read.
             exchange = exchange.mutate()

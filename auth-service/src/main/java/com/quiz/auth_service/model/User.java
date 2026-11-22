@@ -28,5 +28,5 @@ public class User {
     private String password;
 
     // Every new user is a normal USER by default.
-    private String role = "USER";
+   private String role = "STUDENT";   
 }

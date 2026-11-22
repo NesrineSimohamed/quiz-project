@@ -28,7 +28,7 @@ public class SecurityConfig {
             .csrf(csrf -> csrf.disable())
             .authorizeHttpRequests(auth -> auth
                 // Anyone can call /auth/register and /auth/login (no account yet!)
-                .requestMatchers("/auth/**").permitAll()
+                .requestMatchers("/auth/**", "/error").permitAll()
                 // Everything else requires the user to be authenticated
                 .anyRequest().authenticated());
         return http.build();
