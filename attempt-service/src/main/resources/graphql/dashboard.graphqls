@@ -1,0 +1,40 @@
+# The entry points. Each line is a "question" a client may ask.
+type Query {
+    # One summary line per quiz of the logged-in teacher
+    myQuizStats: [QuizStats!]!
+    # Full dashboard of one quiz. missedLimit = how many "most missed" questions (default 5)
+    quizDashboard(quizId: ID!, missedLimit: Int = 5): QuizDashboard
+}
+
+# "!" means "never null", [X!]! means "a list that is never null, with no null items".
+type QuizStats {
+    quizId: ID!
+    title: String!
+    attempts: Int!
+    averageScore: Float!
+    averagePercent: Float!
+}
+
+type QuizDashboard {
+    quizId: ID!
+    title: String!
+    totalQuestions: Int!
+    attempts: Int!
+    averageScore: Float!
+    averagePercent: Float!
+    scoreDistribution: [ScoreCount!]!        # how many students got each score
+    mostMissedQuestions: [MissedQuestion!]!
+}
+
+type ScoreCount {
+    score: Int!
+    count: Int!
+}
+
+type MissedQuestion {
+    questionId: ID!
+    text: String!
+    timesAnswered: Int!
+    timesMissed: Int!
+    missRate: Float!                         # percentage of wrong or blank answers
+}

@@ -40,6 +40,10 @@ spring:
               uri: http://localhost:8084
               predicates:
                 - Path=/attempts/**
+            - id: attempt-graphql
+              uri: http://localhost:8084
+              predicates:
+                - Path=/graphql
 
 # MUST be the same secret as auth-service, otherwise signatures won't match.
 jwt:
