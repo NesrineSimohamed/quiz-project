@@ -11,3 +11,7 @@
 target/
 node_modules/
 dist/
+
+# debug logs
+*-error.txt
+*-debug.txt

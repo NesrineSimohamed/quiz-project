@@ -17,7 +17,7 @@ spring:
           # Browsers block this by default. It is configured ONLY here.
           globalcors:
             cors-configurations:
-              '[/**]':
+              "[/**]":
                 allowedOrigins: "http://localhost:4200"
                 allowedMethods: "*"
                 allowedHeaders: "*"
@@ -36,6 +36,10 @@ spring:
               uri: http://localhost:8083
               predicates:
                 - Path=/quizzes/**
+            - id: attempt-service
+              uri: http://localhost:8084
+              predicates:
+                - Path=/attempts/**
 
 # MUST be the same secret as auth-service, otherwise signatures won't match.
 jwt:

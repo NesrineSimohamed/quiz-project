@@ -10,21 +10,18 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
-import java.util.ArrayList;
 import java.util.List;
 
 @Service
 public class QuizService {
 
     private final QuizRepository quizRepository;
-    private final AttemptRepository attemptRepository;
     private final DocumentClient documentClient;
     private final QuizGenerationWorker generationWorker;
 
-    public QuizService(QuizRepository quizRepository, AttemptRepository attemptRepository,
-                       DocumentClient documentClient, QuizGenerationWorker generationWorker) {
+    public QuizService(QuizRepository quizRepository, DocumentClient documentClient,
+                       QuizGenerationWorker generationWorker) {
         this.quizRepository = quizRepository;
-        this.attemptRepository = attemptRepository;
         this.documentClient = documentClient;
         this.generationWorker = generationWorker;
     }
@@ -116,36 +113,6 @@ public class QuizService {
     @Transactional(readOnly = true)
     public QuizResponse getPublished(Long id) {
         return QuizResponse.from(findPublished(id));
-    }
-
-    // TEMPORARY: grading stays here for now. In Step 4 it moves to attempt-service.
-    @Transactional
-    public ResultResponse submit(Long id, SubmitRequest request, Long userId) {
-        Quiz quiz = findPublished(id);
-        List<Question> questions = quiz.getQuestions();
-        List<Integer> answers = request.answers();
-
-        int score = 0;
-        List<ResultResponse.Detail> details = new ArrayList<>();
-        for (int i = 0; i < questions.size(); i++) {
-            Question q = questions.get(i);
-            Integer answer = i < answers.size() ? answers.get(i) : null;
-            boolean correct = answer != null && answer == q.getCorrectIndex();
-            if (correct) score++;
-            details.add(new ResultResponse.Detail(q.getId(), q.getText(),
-                    List.copyOf(q.getOptions()), answer, q.getCorrectIndex(),
-                    correct, q.getExplanation()));
-        }
-
-        Attempt attempt = new Attempt();
-        attempt.setQuizId(quiz.getId());
-        attempt.setUserId(userId);
-        attempt.setScore(score);
-        attempt.setTotal(questions.size());
-        attempt.setTakenAt(LocalDateTime.now());
-        attemptRepository.save(attempt);
-
-        return new ResultResponse(attempt.getId(), score, questions.size(), details);
     }
 
     // ================= helpers =================

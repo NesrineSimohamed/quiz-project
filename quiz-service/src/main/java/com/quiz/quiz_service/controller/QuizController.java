@@ -78,10 +78,5 @@ public class QuizController {
         return quizService.getPublished(id);
     }
 
-    @PostMapping("/{id}/submit")
-    public ResultResponse submit(@PathVariable Long id,
-                                 @Valid @RequestBody SubmitRequest request,
-                                 @RequestHeader("X-User-Id") Long userId) {
-        return quizService.submit(id, request, userId);
-    }
+
 }

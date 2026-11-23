@@ -12,7 +12,7 @@ if (-not $env:GEMINI_API_KEY) {
 docker compose -f "$root\docker-compose.yml" up -d
 Start-Sleep -Seconds 5   # let Postgres finish starting
 
-$services = "auth-service", "document-service", "quiz-service", "api-gateway"
+$services = "auth-service", "document-service", "quiz-service", "attempt-service", "api-gateway"
 foreach ($s in $services) {
     Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd '$root\$s'; .\mvnw.cmd spring-boot:run"
     Start-Sleep -Seconds 8
