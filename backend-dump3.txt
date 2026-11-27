@@ -1,0 +1,255 @@
+﻿
+===== D:\quiz-project\attempt-service\src\main\java\com\quiz\attempt_service\dto\QuizDashboard.java =====
+
+package com.quiz.attempt_service.dto;
+
+import java.util.List;
+
+public record QuizDashboard(Long quizId, String title, int totalQuestions, int attempts,
+                            double averageScore, double averagePercent,
+                            List<ScoreCount> scoreDistribution,
+                            List<MissedQuestion> mostMissedQuestions) {}
+
+===== D:\quiz-project\attempt-service\src\main\java\com\quiz\attempt_service\dto\QuizStats.java =====
+
+package com.quiz.attempt_service.dto;
+
+public record QuizStats(Long quizId, String title, int attempts,
+                        double averageScore, double averagePercent) {}
+
+===== D:\quiz-project\attempt-service\src\main\java\com\quiz\attempt_service\graphql\DashboardController.java =====
+
+package com.quiz.attempt_service.graphql;
+
+import com.quiz.attempt_service.dto.QuizDashboard;
+import com.quiz.attempt_service.dto.QuizStats;
+import com.quiz.attempt_service.service.DashboardService;
+import org.springframework.graphql.data.method.annotation.Argument;
+import org.springframework.graphql.data.method.annotation.ContextValue;
+import org.springframework.graphql.data.method.annotation.QueryMapping;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Controller;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.util.List;
+
+// @Controller (not @RestController): in Spring GraphQL, the methods are "data fetchers".
+// @QueryMapping links a method to a field of "type Query" in the schema, by NAME:
+// the method myQuizStats answers the query field myQuizStats.
+@Controller
+public class DashboardController {
+
+    private final DashboardService dashboardService;
+
+    public DashboardController(DashboardService dashboardService) {
+        this.dashboardService = dashboardService;
+    }
+
+    // @ContextValue reads what the interceptor put in the context (from the headers).
+    @QueryMapping
+    public List<QuizStats> myQuizStats(@ContextValue String userId, @ContextValue String role) {
+        requireTeacher(role);
+        return dashboardService.myQuizStats(Long.valueOf(userId));
+    }
+
+    // @Argument = a parameter of the query (quizId, missedLimit in the schema).
+    @QueryMapping
+    public QuizDashboard quizDashboard(@Argument Long quizId, @Argument int missedLimit,
+                                       @ContextValue String userId, @ContextValue String role) {
+        requireTeacher(role);
+        return dashboardService.quizDashboard(quizId, Long.valueOf(userId), missedLimit);
+    }
+
+    private void requireTeacher(String role) {
+        if (!"TEACHER".equals(role)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Teacher role required");
+        }
+    }
+}
+
+===== D:\quiz-project\attempt-service\src\main\java\com\quiz\attempt_service\graphql\GraphQlErrorHandler.java =====
+
+package com.quiz.attempt_service.graphql;
+
+import graphql.GraphQLError;
+import graphql.GraphqlErrorBuilder;
+import graphql.schema.DataFetchingEnvironment;
+import org.springframework.graphql.execution.DataFetcherExceptionResolverAdapter;
+import org.springframework.graphql.execution.ErrorType;
+import org.springframework.stereotype.Component;
+import org.springframework.web.server.ResponseStatusException;
+
+@Component
+public class GraphQlErrorHandler extends DataFetcherExceptionResolverAdapter {
+
+    @Override
+    protected GraphQLError resolveToSingleError(Throwable ex, DataFetchingEnvironment env) {
+        if (ex instanceof ResponseStatusException e) {
+            ErrorType type = switch (e.getStatusCode().value()) {
+                case 403 -> ErrorType.FORBIDDEN;
+                case 404 -> ErrorType.NOT_FOUND;
+                default -> ErrorType.BAD_REQUEST;
+            };
+            return GraphqlErrorBuilder.newError(env)
+                    .errorType(type)
+                    .message(e.getReason())
+                    .build();
+        }
+        return null;   // other exceptions: Spring's default handling
+    }
+}
+
+===== D:\quiz-project\attempt-service\src\main\java\com\quiz\attempt_service\service\DashboardService.java =====
+
+package com.quiz.attempt_service.service;
+
+import com.quiz.attempt_service.dto.*;
+import com.quiz.attempt_service.model.Attempt;
+import com.quiz.attempt_service.model.AttemptAnswer;
+import com.quiz.attempt_service.repository.AttemptRepository;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.util.*;
+import java.util.stream.Collectors;
+
+// Computes the teacher's statistics.
+// @Transactional(readOnly = true) is needed because each attempt's list of answers
+// is loaded lazily, from the database, when we read it.
+@Service
+public class DashboardService {
+
+    private final AttemptRepository attemptRepository;
+
+    public DashboardService(AttemptRepository attemptRepository) {
+        this.attemptRepository = attemptRepository;
+    }
+
+    // One summary per quiz of this teacher.
+    @Transactional(readOnly = true)
+    public List<QuizStats> myQuizStats(Long ownerId) {
+        // Group all attempts by quiz id.
+        Map<Long, List<Attempt>> byQuiz = attemptRepository.findByQuizOwnerId(ownerId).stream()
+                .collect(Collectors.groupingBy(Attempt::getQuizId, LinkedHashMap::new, Collectors.toList()));
+
+        List<QuizStats> result = new ArrayList<>();
+        for (List<Attempt> list : byQuiz.values()) {
+            Attempt first = list.get(0);
+            double avg = average(list);
+            result.add(new QuizStats(first.getQuizId(), first.getQuizTitle(), list.size(),
+                    round(avg), percent(avg, first.getTotal())));
+        }
+        return result;
+    }
+
+    // Detailed dashboard of one quiz.
+    @Transactional(readOnly = true)
+    public QuizDashboard quizDashboard(Long quizId, Long ownerId, int missedLimit) {
+        List<Attempt> attempts = attemptRepository.findByQuizIdAndQuizOwnerId(quizId, ownerId);
+        if (attempts.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND,
+                    "No attempts yet for this quiz, or it is not yours");
+        }
+
+        Attempt first = attempts.get(0);
+        int total = first.getTotal();
+        double avg = average(attempts);
+
+        // Score distribution: counts[s] = number of students who got exactly s points.
+        // We include scores nobody got (count 0) so a chart has all its bars.
+        int[] counts = new int[total + 1];
+        for (Attempt a : attempts) {
+            if (a.getScore() >= 0 && a.getScore() <= total) {
+                counts[a.getScore()]++;
+            }
+        }
+        List<ScoreCount> distribution = new ArrayList<>();
+        for (int s = 0; s <= total; s++) {
+            distribution.add(new ScoreCount(s, counts[s]));
+        }
+
+        // Most missed questions: for each question, count how many times it was
+        // answered and how many times the answer was wrong (or blank).
+        Map<Long, String> texts = new HashMap<>();
+        Map<Long, int[]> stats = new HashMap<>();   // questionId -> [answered, missed]
+        for (Attempt a : attempts) {
+            for (AttemptAnswer ans : a.getAnswers()) {
+                texts.putIfAbsent(ans.getQuestionId(), ans.getQuestionText());
+                int[] s = stats.computeIfAbsent(ans.getQuestionId(), k -> new int[2]);
+                s[0]++;
+                if (!ans.isCorrect()) {
+                    s[1]++;
+                }
+            }
+        }
+        List<MissedQuestion> missed = stats.entrySet().stream()
+                .map(e -> new MissedQuestion(e.getKey(), texts.get(e.getKey()),
+                        e.getValue()[0], e.getValue()[1],
+                        round(e.getValue()[1] * 100.0 / e.getValue()[0])))
+                .sorted(Comparator.comparingInt(MissedQuestion::timesMissed).reversed())
+                .limit(Math.max(1, Math.min(missedLimit, 20)))   // keep it between 1 and 20
+                .toList();
+
+        return new QuizDashboard(first.getQuizId(), first.getQuizTitle(), total, attempts.size(),
+                round(avg), percent(avg, total), distribution, missed);
+    }
+
+    // ---- small helpers ----
+    private double average(List<Attempt> attempts) {
+        return attempts.stream().mapToInt(Attempt::getScore).average().orElse(0);
+    }
+
+    private double percent(double avgScore, int total) {
+        return total == 0 ? 0 : round(avgScore * 100.0 / total);
+    }
+
+    // Rounds to one decimal: 66.6666 becomes 66.7
+    private double round(double value) {
+        return Math.round(value * 10.0) / 10.0;
+    }
+}
+
+===== D:\quiz-project\attempt-service\src\main\resources\graphql\dashboard.graphqls =====
+
+# The entry points. Each line is a "question" a client may ask.
+type Query {
+    # One summary line per quiz of the logged-in teacher
+    myQuizStats: [QuizStats!]!
+    # Full dashboard of one quiz. missedLimit = how many "most missed" questions (default 5)
+    quizDashboard(quizId: ID!, missedLimit: Int = 5): QuizDashboard
+}
+
+# "!" means "never null", [X!]! means "a list that is never null, with no null items".
+type QuizStats {
+    quizId: ID!
+    title: String!
+    attempts: Int!
+    averageScore: Float!
+    averagePercent: Float!
+}
+
+type QuizDashboard {
+    quizId: ID!
+    title: String!
+    totalQuestions: Int!
+    attempts: Int!
+    averageScore: Float!
+    averagePercent: Float!
+    scoreDistribution: [ScoreCount!]!        # how many students got each score
+    mostMissedQuestions: [MissedQuestion!]!
+}
+
+type ScoreCount {
+    score: Int!
+    count: Int!
+}
+
+type MissedQuestion {
+    questionId: ID!
+    text: String!
+    timesAnswered: Int!
+    timesMissed: Int!
+    missRate: Float!                         # percentage of wrong or blank answers
+}
