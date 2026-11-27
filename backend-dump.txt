@@ -1,0 +1,241 @@
+﻿
+===== D:\quiz-project\quiz-service\src\main\java\com\quiz\quiz_service\controller\QuizController.java =====
+
+package com.quiz.quiz_service.controller;
+
+import com.quiz.quiz_service.dto.*;
+import com.quiz.quiz_service.service.QuizService;
+import jakarta.validation.Valid;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+// X-User-Id and X-User-Role are added by the gateway from the signed JWT.
+@RestController
+@RequestMapping("/quizzes")
+public class QuizController {
+
+    private final QuizService quizService;
+
+    public QuizController(QuizService quizService) {
+        this.quizService = quizService;
+    }
+
+    // ---------- teacher ----------
+
+    // 202 Accepted = "received, processing continues in the background"
+    @PostMapping("/generate")
+    public ResponseEntity<QuizSummary> generate(@Valid @RequestBody GenerateRequest request,
+                                                @RequestHeader("X-User-Id") Long userId,
+                                                @RequestHeader("X-User-Role") String role) {
+        return ResponseEntity.accepted().body(quizService.requestGeneration(request, userId, role));
+    }
+
+    // All my quizzes with their status (Angular polls this to know when a draft is ready).
+    @GetMapping("/mine")
+    public List<QuizSummary> mine(@RequestHeader("X-User-Id") Long userId,
+                                  @RequestHeader("X-User-Role") String role) {
+        return quizService.listMine(userId, role);
+    }
+
+    @GetMapping("/{id}/review")
+    public QuizReviewResponse review(@PathVariable Long id,
+                                     @RequestHeader("X-User-Id") Long userId,
+                                     @RequestHeader("X-User-Role") String role) {
+        return quizService.review(id, userId, role);
+    }
+
+    @PutMapping("/{id}/questions/{questionId}")
+    public QuizReviewResponse updateQuestion(@PathVariable Long id, @PathVariable Long questionId,
+                                             @Valid @RequestBody UpdateQuestionRequest request,
+                                             @RequestHeader("X-User-Id") Long userId,
+                                             @RequestHeader("X-User-Role") String role) {
+        return quizService.updateQuestion(id, questionId, request, userId, role);
+    }
+
+    @DeleteMapping("/{id}/questions/{questionId}")
+    public ResponseEntity<Void> deleteQuestion(@PathVariable Long id, @PathVariable Long questionId,
+                                               @RequestHeader("X-User-Id") Long userId,
+                                               @RequestHeader("X-User-Role") String role) {
+        quizService.deleteQuestion(id, questionId, userId, role);
+        return ResponseEntity.noContent().build();   // 204
+    }
+
+    @PostMapping("/{id}/publish")
+    public QuizSummary publish(@PathVariable Long id,
+                               @RequestHeader("X-User-Id") Long userId,
+                               @RequestHeader("X-User-Role") String role) {
+        return quizService.publish(id, userId, role);
+    }
+
+    // ---------- students ----------
+
+    @GetMapping
+    public List<QuizSummary> listPublished() {
+        return quizService.listPublished();
+    }
+
+    @GetMapping("/{id}")
+    public QuizResponse get(@PathVariable Long id) {
+        return quizService.getPublished(id);
+    }
+
+
+}
+
+===== D:\quiz-project\quiz-service\src\main\java\com\quiz\quiz_service\dto\GenerateRequest.java =====
+
+package com.quiz.quiz_service.dto;
+
+import com.quiz.quiz_service.model.Difficulty;
+import jakarta.validation.constraints.*;
+
+// Body of POST /quizzes/generate. The assignment says 5 to 20 questions.
+public record GenerateRequest(
+        @NotNull Long documentId,
+        @Min(5) @Max(20) int numberOfQuestions,
+        @NotNull Difficulty difficulty   // "EASY", "MEDIUM" or "HARD"; anything else gives 400
+) {}
+
+===== D:\quiz-project\quiz-service\src\main\java\com\quiz\quiz_service\dto\QuizResponse.java =====
+
+package com.quiz.quiz_service.dto;
+
+import com.quiz.quiz_service.model.Quiz;
+import java.time.LocalDateTime;
+import java.util.List;
+
+public record QuizResponse(
+        Long id, String title, Long documentId, LocalDateTime createdAt,
+        List<QuestionDto> questions) {
+
+    // Note: no correctIndex and no explanation here, on purpose.
+    public record QuestionDto(Long id, String text, List<String> options) {}
+
+    public static QuizResponse from(Quiz q) {
+        return new QuizResponse(q.getId(), q.getTitle(), q.getDocumentId(), q.getCreatedAt(),
+                q.getQuestions().stream()
+                        .map(x -> new QuestionDto(x.getId(), x.getText(), List.copyOf(x.getOptions())))
+                        .toList());
+    }
+}
+
+===== D:\quiz-project\quiz-service\src\main\java\com\quiz\quiz_service\dto\QuizReviewResponse.java =====
+
+package com.quiz.quiz_service.dto;
+
+import com.quiz.quiz_service.model.*;
+import java.time.LocalDateTime;
+import java.util.List;
+
+// Only teachers get this: it contains the correct answers and explanations.
+public record QuizReviewResponse(Long id, String title, QuizStatus status, Difficulty difficulty,
+                                 Long documentId, LocalDateTime createdAt,
+                                 List<QuestionDto> questions) {
+
+    public record QuestionDto(Long id, String text, List<String> options,
+                              int correctIndex, String explanation) {}
+
+    public static QuizReviewResponse from(Quiz q) {
+        return new QuizReviewResponse(q.getId(), q.getTitle(), q.getStatus(), q.getDifficulty(),
+                q.getDocumentId(), q.getCreatedAt(),
+                q.getQuestions().stream()
+                        .map(x -> new QuestionDto(x.getId(), x.getText(),
+                                List.copyOf(x.getOptions()), x.getCorrectIndex(), x.getExplanation()))
+                        .toList());
+    }
+}
+
+===== D:\quiz-project\quiz-service\src\main\java\com\quiz\quiz_service\dto\UpdateQuestionRequest.java =====
+
+package com.quiz.quiz_service.dto;
+
+import jakarta.validation.constraints.*;
+import java.util.List;
+
+public record UpdateQuestionRequest(
+        @NotBlank String text,
+        @NotNull @Size(min = 4, max = 4, message = "Exactly 4 options are required")
+        List<@NotBlank String> options,
+        @Min(0) @Max(3) int correctIndex,
+        String explanation
+) {}
+
+===== D:\quiz-project\quiz-service\src\main\resources\application.properties =====
+
+spring.application.name=quiz-service
+server.port=8083
+
+spring.datasource.url=jdbc:postgresql://localhost:5433/quizdb
+spring.datasource.username=admin
+spring.datasource.password=admin
+spring.jpa.hibernate.ddl-auto=update
+spring.jpa.show-sql=true
+
+# Where document-service runs (we call it to get the text).
+documents.service.url=http://localhost:8082
+
+# The key comes from an environment variable, NEVER written here.
+gemini.api-key=${GEMINI_API_KEY:}
+# Change the model here if Google renames it (check AI Studio).
+gemini.model=${GEMINI_MODEL:gemini-3.8-flash}
+# Development only: show our error messages in the response body
+spring.web.error.include-message=always
+# Used if the main model stays overloaded. Check names available to you in AI Studio.
+gemini.fallback-model=${GEMINI_FALLBACK_MODEL:gemini-3.5-flash}
+# Port of the gRPC server (REST stays on 8083)
+spring.grpc.server.port=9083
+
+===== D:\quiz-project\api-gateway\src\main\resources\application.yml =====
+
+server:
+  port: 8080
+
+spring:
+  application:
+    name: api-gateway
+  cloud:
+    gateway:
+      server:
+        webflux:
+          # AI quiz generation can take a while: allow up to 2 minutes.
+          httpclient:
+            connect-timeout: 5000
+            response-timeout: 120s
+
+          # CORS: lets the Angular app (port 4200) call the gateway (port 8080).
+          # Browsers block this by default. It is configured ONLY here.
+          globalcors:
+            cors-configurations:
+              "[/**]":
+                allowedOrigins: "http://localhost:4200"
+                allowedMethods: "*"
+                allowedHeaders: "*"
+
+          # A route = "if the URL starts with X, send it to service Y".
+          routes:
+            - id: auth-service
+              uri: http://localhost:8081
+              predicates:
+                - Path=/auth/**
+            - id: document-service
+              uri: http://localhost:8082
+              predicates:
+                - Path=/documents/**
+            - id: quiz-service
+              uri: http://localhost:8083
+              predicates:
+                - Path=/quizzes/**
+            - id: attempt-service
+              uri: http://localhost:8084
+              predicates:
+                - Path=/attempts/**
+            - id: attempt-graphql
+              uri: http://localhost:8084
+              predicates:
+                - Path=/graphql
+
+# MUST be the same secret as auth-service, otherwise signatures won't match.
+jwt:
+  secret: ${JWT_SECRET:change-this-dev-secret-to-something-long-123456}
