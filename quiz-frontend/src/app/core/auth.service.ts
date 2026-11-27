@@ -5,6 +5,7 @@ import { Observable, tap } from 'rxjs';
 import { API_URL } from './config';
 import { Role, Session } from './models';
 
+// The single place that knows "who is logged in".
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private http = inject(HttpClient);

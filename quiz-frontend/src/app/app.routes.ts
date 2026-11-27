@@ -4,22 +4,30 @@ import { HomeComponent } from './pages/home.component';
 import { LoginComponent } from './pages/login.component';
 import { PlaceholderComponent } from './pages/placeholder.component';
 import { RegisterComponent } from './pages/register.component';
+import { HistoryComponent } from './pages/student/history.component';
+import { QuizListComponent } from './pages/student/quiz-list.component';
+import { QuizResultComponent } from './pages/student/quiz-result.component';
+import { QuizTakeComponent } from './pages/student/quiz-take.component';
 
 export const routes: Routes = [
   { path: '', component: HomeComponent, pathMatch: 'full' },
   { path: 'login', component: LoginComponent, canActivate: [guestGuard] },
   { path: 'register', component: RegisterComponent, canActivate: [guestGuard] },
 
+  // Student area: logged in AND role STUDENT
   {
     path: 'student',
     canActivate: [authGuard, roleGuard('STUDENT')],
     children: [
-      { path: 'quizzes', component: PlaceholderComponent, data: { title: 'Quiz disponibles' } },
-      { path: 'history', component: PlaceholderComponent, data: { title: 'Mes résultats' } },
+      { path: 'quizzes', component: QuizListComponent },
+      { path: 'quizzes/:id', component: QuizTakeComponent },
+      { path: 'result/:attemptId', component: QuizResultComponent },
+      { path: 'history', component: HistoryComponent },
       { path: '', pathMatch: 'full', redirectTo: 'quizzes' },
     ],
   },
 
+  // Teacher area: still placeholders (next part)
   {
     path: 'teacher',
     canActivate: [authGuard, roleGuard('TEACHER')],
