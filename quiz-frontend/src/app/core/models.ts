@@ -76,3 +76,51 @@ export interface AttemptSummary {
   total: number;
   takenAt: string;
 }
+// ============ Teacher side ============
+
+// A course (document) uploaded by the teacher (matches DocumentResponse in document-service).
+export interface DocumentSummary {
+  id: number;
+  fileName: string;
+  uploadedAt: string;
+  textLength: number;
+}
+
+// A question as the TEACHER sees it: with the correct answer and the explanation.
+export interface ReviewQuestion {
+  id: number;
+  text: string;
+  options: string[];
+  correctIndex: number;
+  explanation: string | null;
+}
+export interface QuizReview {
+  id: number;
+  title: string;
+  status: QuizStatus;
+  difficulty: Difficulty;
+  documentId: number;
+  createdAt: string;
+  questions: ReviewQuestion[];
+}
+
+// What the teacher sends when correcting a question.
+export interface QuestionUpdate {
+  text: string;
+  options: string[];
+  correctIndex: number;
+  explanation: string;
+}
+
+export const STATUS_LABEL: Record<QuizStatus, string> = {
+  GENERATING: 'Génération en cours',
+  DRAFT: 'Brouillon à relire',
+  PUBLISHED: 'Publié',
+  FAILED: 'Échec',
+};
+export const STATUS_BADGE: Record<QuizStatus, string> = {
+  GENERATING: 'badge-primary',
+  DRAFT: 'badge-warning',
+  PUBLISHED: 'badge-success',
+  FAILED: 'badge-danger',
+};

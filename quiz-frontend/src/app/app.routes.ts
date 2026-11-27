@@ -8,6 +8,9 @@ import { HistoryComponent } from './pages/student/history.component';
 import { QuizListComponent } from './pages/student/quiz-list.component';
 import { QuizResultComponent } from './pages/student/quiz-result.component';
 import { QuizTakeComponent } from './pages/student/quiz-take.component';
+import { QuizNewComponent } from './pages/teacher/quiz-new.component';
+import { QuizReviewComponent } from './pages/teacher/quiz-review.component';
+import { TeacherQuizListComponent } from './pages/teacher/quiz-list.component';
 
 export const routes: Routes = [
   { path: '', component: HomeComponent, pathMatch: 'full' },
@@ -27,13 +30,15 @@ export const routes: Routes = [
     ],
   },
 
-  // Teacher area: still placeholders (next part)
+  // Teacher area: logged in AND role TEACHER
   {
     path: 'teacher',
     canActivate: [authGuard, roleGuard('TEACHER')],
     children: [
-      { path: 'quizzes', component: PlaceholderComponent, data: { title: 'Mes quiz' } },
-      { path: 'dashboard', component: PlaceholderComponent, data: { title: 'Tableau de bord' } },
+      { path: 'quizzes', component: TeacherQuizListComponent },
+      { path: 'quizzes/:id', component: QuizReviewComponent },
+      { path: 'new', component: QuizNewComponent },
+      { path: 'dashboard', component: PlaceholderComponent, data: { title: 'Tableau de bord' } },  // part 4
       { path: '', pathMatch: 'full', redirectTo: 'quizzes' },
     ],
   },
