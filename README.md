@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # RévisIA
 
 > **L'IA propose, l'enseignant décide.**
@@ -188,3 +189,6 @@ quiz-project/
 - Le secret JWT de développement figure dans `config-repo` : en production, il viendrait d'une variable d'environnement ou serait chiffré.
 - L'adresse gRPC entre `attempt-service` et `quiz-service` est fixe (seules les routes REST de la passerelle passent par Eureka).
 - La version gratuite de l'API Gemini est limitée et parfois surchargée : la génération échoue alors proprement et peut être relancée.
+=======
+# quiz-project
+>>>>>>> origin/main
