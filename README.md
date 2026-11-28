@@ -105,7 +105,7 @@ Un schéma image est aussi disponible : [`docs/architecture.png`](docs/architect
 | gRPC                                                             | `attempt-service` appelle `quiz-service` (`GetAnswerKey`) pour corriger une tentative              |
 | Angular, ≥ 4 composants                                          | `navbar`, `toast`, `quiz-card`, `score-ring`, `confirm-dialog`, `auth-brand`, `icon`               |
 | Modèle d'IA                                                      | Google Gemini (génération de quiz et explications en streaming), avec reprise et modèle de secours |
-| Images et vidéos                                                 | Illustrations SVG, logo, vidéo de démonstration sur la page d'accueil                              |
+| Images et vidéos                                                 | Illustrations SVG, logo, vidéo d'illustration sur la page d'accueil                             |
 | Docker (facultatif)                                              | Utilisé pour PostgreSQL (`docker-compose.yml`)                                                     |
 
 ### Points techniques notables
