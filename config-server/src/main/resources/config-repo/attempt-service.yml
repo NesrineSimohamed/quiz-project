@@ -1,0 +1,4 @@
+# Settings only for attempt-service
+gemini:
+  fallback-model: gemini-3.5-flash
+  thinking-level: low

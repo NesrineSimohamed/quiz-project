@@ -1,0 +1,23 @@
+# ---- Settings shared by ALL services ----
+jwt:
+  secret: change-this-dev-secret-to-something-long-123456
+
+eureka:
+  instance:
+    hostname: localhost
+    lease-renewal-interval-in-seconds: 5 # heartbeat every 5 s (default 30)
+    lease-expiration-duration-in-seconds: 15
+  client:
+    registry-fetch-interval-seconds: 5 # refresh the phone book every 5 s
+    service-url:
+      defaultZone: http://localhost:8761/eureka/
+spring:
+  web:
+    error:
+      include-message: always
+
+      # Same secret for auth-service (creates tokens) and the gateway (checks them).
+
+      # Dev value only: in production it would come from an environment variable
+
+      # or be encrypted (Config Server supports encrypted values).

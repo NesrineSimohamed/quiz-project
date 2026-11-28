@@ -4,6 +4,8 @@ server:
 spring:
   application:
     name: api-gateway
+  config:
+    import: "optional:configserver:http://localhost:8888"
   cloud:
     gateway:
       server:
@@ -23,25 +25,26 @@ spring:
                 allowedHeaders: "*"
 
           # A route = "if the URL starts with X, send it to service Y".
+          # lb://name = "ask Eureka where this service lives" (lb = load balancer).
           routes:
             - id: auth-service
-              uri: http://localhost:8081
+              uri: lb://auth-service
               predicates:
                 - Path=/auth/**
             - id: document-service
-              uri: http://localhost:8082
+              uri: lb://document-service
               predicates:
                 - Path=/documents/**
             - id: quiz-service
-              uri: http://localhost:8083
+              uri: lb://quiz-service
               predicates:
                 - Path=/quizzes/**
             - id: attempt-service
-              uri: http://localhost:8084
+              uri: lb://attempt-service
               predicates:
                 - Path=/attempts/**
             - id: attempt-graphql
-              uri: http://localhost:8084
+              uri: lb://attempt-service
               predicates:
                 - Path=/graphql
 
