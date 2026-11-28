@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 260" role="img" aria-label="L'enseignant relit et valide chaque question">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#5b4bff"/><stop offset="1" stop-color="#c084fc"/>
+    </linearGradient>
+  </defs>
+  <rect width="400" height="260" rx="24" fill="#f5f3ff"/>
+  <rect x="48" y="26" width="304" height="208" rx="16" fill="#fff" stroke="#e6e8f2" stroke-width="2"/>
+  <rect x="68" y="44" width="76" height="22" rx="11" fill="#fff4de"/>
+  <text x="106" y="59" text-anchor="middle" font-family="Inter, sans-serif" font-size="11" font-weight="700" fill="#a8670a">Brouillon</text>
+  <rect x="262" y="42" width="70" height="26" rx="13" fill="url(#g)"/>
+  <text x="297" y="59" text-anchor="middle" font-family="Inter, sans-serif" font-size="11" font-weight="700" fill="#fff">Publier</text>
+
+  <rect x="68" y="84" width="264" height="36" rx="10" fill="#e6f8f3" stroke="#12a594" stroke-width="1.5"/>
+  <circle cx="88" cy="102" r="10" fill="#12a594"/>
+  <path d="M83 102 l4 4 l7 -8" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="108" y="98" width="150" height="8" rx="4" fill="#9fdccf"/>
+
+  <rect x="68" y="130" width="264" height="36" rx="10" fill="#fff" stroke="#cfc9ff" stroke-width="1.5"/>
+  <circle cx="88" cy="148" r="10" fill="#efedff"/>
+  <path d="M83 153 l1.5 -5 l7 -7 l3.5 3.5 l-7 7 z" fill="none" stroke="#5b4bff" stroke-width="1.8" stroke-linejoin="round"/>
+  <rect x="108" y="144" width="170" height="8" rx="4" fill="#d9dcf0"/>
+
+  <rect x="68" y="176" width="264" height="36" rx="10" fill="#fdecee" stroke="#e5484d" stroke-width="1.5"/>
+  <circle cx="88" cy="194" r="10" fill="#e5484d"/>
+  <path d="M84 190 l8 8 M92 190 l-8 8" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/>
+  <rect x="108" y="190" width="120" height="8" rx="4" fill="#f3b3b6"/>
+</svg>

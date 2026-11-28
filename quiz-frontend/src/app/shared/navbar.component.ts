@@ -9,16 +9,7 @@ import { AuthService } from '../core/auth.service';
     <header class="nav">
       <div class="container nav-inner">
         <a routerLink="/" class="brand">
-          <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true">
-            <defs>
-              <linearGradient id="logoGrad" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0" stop-color="#5b4bff" /><stop offset="1" stop-color="#c084fc" />
-              </linearGradient>
-            </defs>
-            <rect width="34" height="34" rx="10" fill="url(#logoGrad)" />
-            <path d="M9 17.5l5.2 5.2L25 11.5" stroke="#fff" stroke-width="3.2" fill="none"
-                  stroke-linecap="round" stroke-linejoin="round" />
-          </svg>
+<img src="images/logo.svg" width="34" height="34" alt="Logo RévisIA" />
           <span>Rév<b>is</b>IA</span>
         </a>
 
